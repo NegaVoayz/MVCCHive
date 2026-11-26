@@ -12,6 +12,7 @@ by a commit.
 | Snapshot acquisition | `O(1)` plus active-snapshot registration |
 | Current `at` / `find` | `O(1)` row-head step, one node-chunk directory load, plus target resolution |
 | Historical `at` / `find` | `O(changes to that row after the snapshot)`, one chunk-directory load per visited node |
+| Snapshot previous-version check | `O(changes to that row after the snapshot)`; `O(1)` at the current tip |
 | `Transaction::at` / `find`, overlay hit | `O(1)` expected hash lookup plus `O(1)` target resolution |
 | `Transaction::at` / `find`, parent hit | `O(1)` when the checkout is the retained tip; otherwise `O(changes to that row after the checkout)` |
 | Transaction overlay | `O(1)` expected insert/update time and `O(k)` space for `k` touched IDs |

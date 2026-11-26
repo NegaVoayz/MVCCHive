@@ -141,6 +141,41 @@ void check_clear_history_keeps_active_snapshot() {
     REQUIRE(hive.head().at(id).number == 30);
 }
 
+void check_snapshot_previous_version_tracks_retained_history() {
+    Value::alive = 0;
+    MVCCHive<Value> hive;
+
+    const auto id = insert(hive, 1);
+    auto initial = hive.head();
+    REQUIRE(initial.contains(id));
+    REQUIRE(!initial.has_previous_version(id));
+
+    replace(hive, id, 2);
+    auto updated = hive.head();
+    REQUIRE(updated.has_previous_version(id));
+    REQUIRE(!initial.has_previous_version(id));
+
+    hive.clear_history();
+    auto baseline = hive.head();
+    REQUIRE(!baseline.has_previous_version(id));
+    REQUIRE(!initial.has_previous_version(id));
+    REQUIRE(!updated.has_previous_version(id));
+
+    replace(hive, id, 3);
+    auto changed_after_clear = hive.head();
+    REQUIRE(changed_after_clear.has_previous_version(id));
+    REQUIRE(!baseline.has_previous_version(id));
+
+    auto current = hive.begin_transaction();
+    current.erase(id);
+    auto removed = current.commit();
+    REQUIRE(!removed.contains(id));
+    REQUIRE(removed.has_previous_version(id));
+
+    hive.clear_history();
+    REQUIRE(!hive.head().has_previous_version(id));
+}
+
 void check_zero_snapshot_does_not_drop_retained_history() {
     Value::alive = 0;
     MVCCHive<Value> hive;
@@ -253,6 +288,7 @@ void check_clear_is_safe_with_concurrent_reader() {
 int main() {
     check_prune_and_history_clear();
     check_clear_history_keeps_active_snapshot();
+    check_snapshot_previous_version_tracks_retained_history();
     check_zero_snapshot_does_not_drop_retained_history();
     check_prune_range_validation();
     check_clear_is_safe_with_concurrent_reader();

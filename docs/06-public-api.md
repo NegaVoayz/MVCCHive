@@ -364,6 +364,7 @@ public:
     bool valid() const noexcept;  // false after hive destruction or clear()
 
     bool contains(VirtualId id) const;
+    bool has_previous_version(VirtualId id) const noexcept;
     const T& at(VirtualId id) const;
     std::optional<std::reference_wrapper<const T>>
     find(VirtualId id) const noexcept;
@@ -395,6 +396,17 @@ generation it started on without a use-after-free.
 touch the payload store. It becomes false after hive destruction or `clear()`.
 The other read methods require `valid() == true`; debug builds may assert it,
 but the hot read path does not acquire a lifetime check on every lookup.
+
+`Snapshot::has_previous_version(id)` reports whether the version visible at
+the snapshot has an older version still connected in that row's history. The
+oldest retained version is a baseline, so inserting a new element does not
+make it count as changed. An update or remove does count once a later snapshot
+is viewed. `prune_before()` and `clear_history()` detach the discarded
+baseline, which makes the method return `false` for an element with no
+remaining pre-snapshot version. The hive keeps a monotonic retained-history
+floor specifically so an older active snapshot cannot make this check report
+changes that have since been cleared. An invalid snapshot handle returns
+`false`.
 
 | Owner | Strongly owns | Lifetime |
 | --- | --- | --- |

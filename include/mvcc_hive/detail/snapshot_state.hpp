@@ -4,6 +4,7 @@
 #include <mvcc_hive/detail/snapshot_registry.hpp>
 #include <mvcc_hive/detail/version_store.hpp>
 
+#include <atomic>
 #include <cassert>
 #include <memory>
 #include <utility>
@@ -18,6 +19,7 @@ template<class T>
 struct HiveState {
     VersionStore<T> store;
     RowIndex rows;
+    std::atomic<CommitId> history_floor{no_commit};
 };
 
 template<class T>

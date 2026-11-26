@@ -134,6 +134,24 @@ public:
         return node->get().target;
     }
 
+    [[nodiscard]] bool has_previous_version(
+        VirtualId id,
+        CommitId snapshot_commit,
+        CommitId history_floor) const noexcept {
+        const RowNodeId node_id =
+            visible_node(id, snapshot_commit);
+        if (node_id == no_row_node) {
+            return false;
+        }
+        auto node = node_at(node_id);
+        if (!node || node->get().previous == no_row_node) {
+            return false;
+        }
+        auto previous = node_at(node->get().previous);
+        return previous &&
+               previous->get().commit_id >= history_floor;
+    }
+
     [[nodiscard]] RowNodeId visible_node(
         VirtualId id, CommitId snapshot_commit) const noexcept {
         RowNodeId node_id = newest(id);

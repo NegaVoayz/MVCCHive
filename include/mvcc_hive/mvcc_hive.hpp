@@ -58,6 +58,22 @@ public:
             return valid() && visible_target(id) != detail::no_target;
         }
 
+        // True when the version visible at this snapshot has an older retained
+        // version. The initial retained version and history removed by pruning
+        // or clear_history() are baselines, so neither counts as a change.
+        [[nodiscard]] bool has_previous_version(
+            VirtualId id) const noexcept {
+            if (!valid()) {
+                return false;
+            }
+            const auto& state = guard_->state();
+            const CommitId floor = state.history_floor.load(
+                std::memory_order_acquire);
+            return commit_id_ >= floor &&
+                   state.rows.has_previous_version(
+                       id, commit_id_, floor);
+        }
+
         [[nodiscard]] const T& at(VirtualId id) const {
             if (!valid()) {
                 throw std::logic_error("snapshot is no longer valid");
@@ -603,6 +619,7 @@ public:
 
         commits_.apply_prune(std::move(commit_plan));
         state_->rows.apply_prune(row_plan);
+        state_->history_floor.store(first, std::memory_order_release);
         release_targets(row_plan.released_targets());
         current_targets_.rebuild(state_->rows, checkout_commit_);
     }
@@ -639,6 +656,8 @@ public:
         apply_truncation(std::move(truncation));
         commits_.apply_prune(std::move(commit_plan));
         state_->rows.apply_prune(row_plan);
+        state_->history_floor.store(
+            checkout, std::memory_order_release);
         release_targets(row_plan.released_targets());
         current_targets_.apply_rebuild(std::move(cache));
     }
